@@ -23,7 +23,6 @@ function saveStore() {
   syncHeader();
 }
 
-// Sound Effect
 const audio = new (window.AudioContext || window.webkitAudioContext)();
 function playSound(isCorrect) {
   if (audio.state === 'suspended') audio.resume();
@@ -37,7 +36,6 @@ function playSound(isCorrect) {
   o.start(); o.stop(audio.currentTime + 0.25);
 }
 
-// Init
 let currentSet = [];
 let qIndex = 0, qScore = 0, qTimer = null, secLeft = 20;
 let chartInstance = null;
@@ -47,14 +45,12 @@ window.addEventListener('DOMContentLoaded', () => {
   const todayKey = now.toDateString();
   document.getElementById('today-date-label').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 
-  // Reset daily XP otomatis kalau ganti hari
   if (store.lastDate !== todayKey) {
     store.dailyXP = 0;
     store.lastDate = todayKey;
     saveStore();
   }
 
-  // Set topik otomatis berdasarkan hari dalam seminggu
   const topic = DAILY_TOPICS[now.getDay()];
   document.getElementById('daily-topic-title').innerText = topic.title;
   document.getElementById('daily-topic-desc').innerText = topic.desc;
@@ -92,15 +88,35 @@ function switchTab(tabId) {
 }
 
 // --- DAILY & OLYMPIAD QUIZ ---
+function restoreQuizLayout() {
+  document.getElementById('quiz-box').innerHTML = `
+    <div class="flex items-center justify-between border-b border-slate-200 dark:border-line pb-4">
+      <div>
+        <span id="q-badge" class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Daily Challenge</span>
+        <h2 class="font-display font-bold text-base">Pertanyaan <span id="q-num">1</span> dari <span id="q-total">5</span></h2>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="q-timer" class="px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-400 font-mono font-bold text-xs">⏱️ 20s</span>
+        <button onclick="closeQuiz()" class="text-xs text-slate-400 hover:text-rose-400">Tutup</button>
+      </div>
+    </div>
+    <p id="q-prompt" class="font-display font-bold text-lg sm:text-xl leading-relaxed"></p>
+    <div id="q-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    <div id="q-feedback" class="hidden p-4 rounded-2xl bg-slate-100 dark:bg-ink border border-slate-200 dark:border-line text-xs space-y-2"></div>
+  `;
+}
+
 function generateFreshDaily() {
   const randomSeed = Math.floor(Math.random() * 999999);
   currentSet = buildProceduralSet(randomSeed);
   startDailySet();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function startDailySet() {
   if (!currentSet.length) currentSet = buildProceduralSet();
   qIndex = 0; qScore = 0;
+  restoreQuizLayout();
   document.getElementById('quiz-box').classList.remove('hidden');
   renderQuestion();
 }
@@ -242,6 +258,69 @@ function drawCard() {
   }
   document.getElementById('card-front').innerText = activeDeck[0].front;
   document.getElementById('card-back').innerText = activeDeck[0].back;
+}
+
+function answerCard(known) {
+  if (!activeDeck.length) return;
+  const cur = activeDeck.shift();
+  playSound(known);
+  if (known) {
+    masteredCount++;
+    store.xp += 15; store.dailyXP += 15; saveStore();
+  } else {
+    activeDeck.push(cur);
+  }
+  drawCard();
+}
+
+// --- CHART & GEMINI API ---
+function initChart() {
+  chartInstance = new Chart(document.getElementById('progressChart'), {
+    type: 'line',
+    data: {
+      labels: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'Hari Ini'],
+      datasets: [{ label: 'Skor (%)', data: store.history, borderColor: '#6366F1', backgroundColor: 'rgba(99,102,241,0.15)', fill: true, tension: 0.4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+  });
+}
+
+function saveApiKey() {
+  store.apiKey = document.getElementById('gemini-key-input').value.trim();
+  saveStore();
+  document.getElementById('ai-status').innerText = "✅ API Key tersimpan di browser.";
+}
+
+async function fetchAISQuestions() {
+  if (!store.apiKey) {
+    document.getElementById('ai-status').innerText = "⚠️ Masukkan Gemini API Key dulu ya bre.";
+    return;
+  }
+  const btn = document.getElementById('btn-ai-gen');
+  btn.disabled = true; btn.innerText = "⏳ Generating...";
+  try {
+    const prompt = `Buatkan 5 soal pilihan ganda tingkat SMA Kelas 10 Kurikulum Merdeka dan Olimpiade Matematika (campuran Matematika, Fisika, Biologi, Sosiologi, Ekonomi) dalam format JSON array murni tanpa markdown: [{"sub":"Nama Mapel","q":"Pertanyaan","opts":["A","B","C","D"],"ans":0,"exp":"Pembahasan singkat"}]`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${store.apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    const raw = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length) {
+      store.aiQuestions = parsed;
+      currentSet = parsed;
+      saveStore();
+      document.getElementById('ai-status').innerText = "✅ 5 soal baru dari Gemini AI berhasil dibuat! Klik 'Mulai Daily Set' di tab Daily.";
+    }
+  } catch (err) {
+    document.getElementById('ai-status').innerText = "❌ Gagal memanggil API. Cek kembali API Key kamu.";
+  } finally {
+    btn.disabled = false; btn.innerText = "✨ Generate Soal AI Sekarang";
+  }
+}
+veDeck[0].back;
 }
 
 function answerCard(known) {
