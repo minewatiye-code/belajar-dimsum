@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LyceumX — Kelas 10 & Olympiad Study Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Plus Jakarta Sans', 'sans-serif'] },
+          colors: { ink: '#0A0D14', panel: '#111622', line: '#1E2638', accent: '#6366F1' }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .perspective { perspective: 1000px; }
+    .preserve-3d { transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .backface-hidden { backface-visibility: hidden; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-ink dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR (Clean Lyceum Style) -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-ink/85 backdrop-blur-md border-b border-slate-200 dark:border-line">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('home')">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-display font-extrabold text-lg shadow-lg shadow-indigo-500/30">L</div>
+        <div>
+          <span class="font-display font-bold text-base tracking-tight block leading-none">LyceumX</span>
+          <span class="text-[10px] font-semibold text-indigo-400 tracking-wider uppercase">Class 10 • OSN Hub</span>
+        </div>
+      </div>
+
+      <!-- Desktop Menu -->
+      <nav class="hidden md:flex items-center gap-1 text-xs font-semibold">
+        <button onclick="switchTab('home')" data-tab="home" class="tab-btn px-3.5 py-2 rounded-xl transition">Daily Hub</button>
+        <button onclick="switchTab('tracks')" data-tab="tracks" class="tab-btn px-3.5 py-2 rounded-xl transition">12 Mapel Kelas 10</button>
+        <button onclick="switchTab('olympiad')" data-tab="olympiad" class="tab-btn px-3.5 py-2 rounded-xl transition">Paket OSN & Mental Math</button>
+        <button onclick="switchTab('flashcards')" data-tab="flashcards" class="tab-btn px-3.5 py-2 rounded-xl transition">Flashcard 3D</button>
+        <button onclick="switchTab('analytics')" data-tab="analytics" class="tab-btn px-3.5 py-2 rounded-xl transition">Analisis & AI</button>
+      </nav>
+
+      <!-- Stats & Theme -->
+      <div class="flex items-center gap-2 text-xs font-bold">
+        <span class="px-2.5 py-1.5 rounded-xl bg-orange-500/10 text-orange-400 border border-orange-500/20">🔥 <span id="ui-streak">1</span>d</span>
+        <span class="px-2.5 py-1.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">⚡ <span id="ui-xp">0</span> XP</span>
+        <button onclick="document.documentElement.classList.toggle('dark')" class="p-2 rounded-xl bg-slate-100 dark:bg-panel border border-slate-200 dark:border-line">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 pb-24 md:pb-10">
+
+    <!-- 1. DAILY HUB (Auto-Updated Every Day) -->
+    <section id="pane-home" class="pane space-y-6 fade-in">
+      <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="space-y-2 max-w-xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] font-bold">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Update Otomatis Harian • <span id="today-date-label">Hari Ini</span>
+          </div>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight">Daily Practice Set #10X</h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            Soal dan tantangan di bawah ini di-generate otomatis mengikuti tanggal hari ini. Selesaikan set harian untuk menjaga streak & naikkan rating penguasaanmu.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3 shrink-0">
+          <button onclick="startDailySet()" class="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/25 transition">
+            ▶ Mulai Daily Set (5 Soal Baru)
+          </button>
+          <button onclick="switchTab('olympiad')" class="px-5 py-3.5 rounded-2xl bg-slate-100 dark:bg-ink border border-slate-200 dark:border-line font-bold text-xs sm:text-sm hover:border-indigo-500 transition">
+            🏆 Drill Olimpiade
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Quiz Runner (Hidden until started) -->
+      <div id="quiz-box" class="hidden bg-white dark:bg-panel border border-indigo-500/40 rounded-3xl p-6 sm:p-8 space-y-5 shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-line pb-4">
+          <div>
+            <span id="q-badge" class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Daily Challenge</span>
+            <h2 class="font-display font-bold text-base">Pertanyaan <span id="q-num">1</span> dari <span id="q-total">5</span></h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="q-timer" class="px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-400 font-mono font-bold text-xs">⏱️ 20s</span>
+            <button onclick="closeQuiz()" class="text-xs text-slate-400 hover:text-rose-400">Tutup</button>
+          </div>
+        </div>
+        <p id="q-prompt" class="font-display font-bold text-lg sm:text-xl leading-relaxed"></p>
+        <div id="q-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <div id="q-feedback" class="hidden p-4 rounded-2xl bg-slate-100 dark:bg-ink border border-slate-200 dark:border-line text-xs space-y-2"></div>
+      </div>
+
+      <!-- Today's Scheduled Focus & Quick Stats -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-5 rounded-3xl space-y-2">
+          <span class="text-[11px] font-bold text-indigo-400 uppercase">Jadwal Otomatis Hari Ini</span>
+          <h3 id="daily-topic-title" class="font-display font-bold text-base">Aljabar & Vieta Polinomial</h3>
+          <p id="daily-topic-desc" class="text-xs text-slate-400">Fokus pada substitusi akar aritmetika dan teorema faktor tanpa kertas coretan.</p>
+        </div>
+        <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-5 rounded-3xl space-y-2">
+          <span class="text-[11px] font-bold text-emerald-400 uppercase">Target Harian</span>
+          <div class="flex justify-between text-xs font-bold">
+            <span>XP Terkumpul</span>
+            <span id="daily-xp-lbl">0 / 100 XP</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 dark:bg-ink rounded-full overflow-hidden">
+            <div id="daily-xp-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-5 rounded-3xl flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-bold text-amber-400 uppercase">AI Daily Generator</span>
+            <p class="text-xs text-slate-400 mt-1">Generate paket soal baru kapan saja pakai mesin prosedural atau Gemini AI.</p>
+          </div>
+          <button onclick="generateFreshDaily()" class="mt-3 w-full py-2 rounded-xl bg-indigo-600/15 text-indigo-400 border border-indigo-500/30 font-bold text-xs hover:bg-indigo-600 hover:text-white transition">
+            🔄 Refresh Soal Baru Sekarang
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 12 MAPEL KELAS 10 -->
+    <section id="pane-tracks" class="pane hidden space-y-6 fade-in">
+      <div>
+        <h1 class="font-display font-bold text-2xl">Kurikulum Merdeka — 12 Mapel Kelas 10</h1>
+        <p class="text-xs text-slate-400 mt-1">Ringkasan padat, rumus kunci, dan latihan soal per mata pelajaran.</p>
+      </div>
+      <div id="subject-filter" class="flex flex-wrap gap-2"></div>
+      <div id="lessons-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 3. PAKET OSN & MENTAL MATH -->
+    <section id="pane-olympiad" class="pane hidden space-y-6 fade-in">
+      <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-6 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase text-amber-400">Olimpiade Matematika SMA</span>
+          <h1 class="font-display font-bold text-2xl mt-0.5">Paket OSN-K & Mental Math Drill</h1>
+          <p class="text-xs text-slate-400 mt-1">Soal angka baru setiap kali dimulai. Latih hitung cepat tanpa kertas dalam 20 detik!</p>
+        </div>
+        <button onclick="startOlympiadDrill()" class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shrink-0 transition">
+          ⚡ Mulai Speed Drill (5 Soal)
+        </button>
+      </div>
+
+      <div id="cheat-sheets" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 4. FLASHCARD 3D -->
+    <section id="pane-flashcards" class="pane hidden space-y-6 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="font-display font-bold text-2xl">Flashcard 3D Spaced Repetition</h1>
+          <p class="text-xs text-slate-400">Klik kartu untuk membalik. Kartu yang belum hafal otomatis diulang.</p>
+        </div>
+        <select id="fc-mapel-select" onchange="loadDeck(this.value)" class="px-4 py-2 rounded-xl bg-white dark:bg-panel border border-slate-200 dark:border-line text-xs font-bold"></select>
+      </div>
+      <div class="max-w-lg mx-auto space-y-4">
+        <div class="flex justify-between text-xs font-bold text-slate-400">
+          <span id="fc-left">Antrian: 0</span>
+          <span id="fc-done" class="text-emerald-400">Hafal: 0</span>
+        </div>
+        <div onclick="document.getElementById('card-3d').classList.toggle('rotate-y-180')" class="perspective h-64 cursor-pointer select-none">
+          <div id="card-3d" class="preserve-3d relative w-full h-full">
+            <div class="backface-hidden absolute inset-0 bg-white dark:bg-panel border-2 border-indigo-500/40 rounded-3xl p-6 flex flex-col items-center justify-center text-center shadow-lg">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-400 mb-2">Konsep / Pertanyaan</span>
+              <p id="card-front" class="font-display font-bold text-lg sm:text-xl"></p>
+            </div>
+            <div class="backface-hidden rotate-y-180 absolute inset-0 bg-indigo-600 text-white rounded-3xl p-6 flex flex-col items-center justify-center text-center shadow-lg">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-200 mb-2">Jawaban & Trik</span>
+              <p id="card-back" class="text-sm sm:text-base font-semibold leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="answerCard(false)" class="py-3 rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/25 font-bold text-xs">🔄 Ulangi Nanti</button>
+          <button onclick="answerCard(true)" class="py-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 font-bold text-xs">✅ Sudah Hafal (+15 XP)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ANALISIS & GEMINI AI AUTO-UPDATE -->
+    <section id="pane-analytics" class="pane hidden space-y-6 fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-6 rounded-3xl space-y-4">
+          <h2 class="font-display font-bold text-base">📊 Grafik Perkembangan Skor</h2>
+          <div class="h-60"><canvas id="progressChart"></canvas></div>
+        </div>
+
+        <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-6 rounded-3xl space-y-4">
+          <h2 class="font-display font-bold text-base">🤖 Integrasi Gemini API (Opsional)</h2>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Secara default, web ini sudah otomatis membuat soal baru setiap hari lewat <strong>Procedural Engine</strong>. Jika ingin AI membuatkan soal cerita Sosiologi, Biologi, Sejarah, atau Olimpiade secara real-time, masukkan Gemini API Key gratis kamu di bawah:
+          </p>
+          <input type="password" id="gemini-key-input" placeholder="Paste Gemini API Key (AIzaSy...)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-ink border border-slate-200 dark:border-line text-xs outline-none">
+          <div class="flex gap-2">
+            <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan Key</button>
+            <button onclick="fetchAISQuestions()" id="btn-ai-gen" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">✨ Generate Soal AI Sekarang</button>
+          </div>
+          <p id="ai-status" class="text-[11px] text-slate-400"></p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-panel/95 backdrop-blur border-t border-slate-200 dark:border-line flex justify-around py-2 z-30 text-[10px] font-bold">
+    <button onclick="switchTab('home')" data-tab="home" class="m-tab flex flex-col items-center text-indigo-400"><span class="text-base">🏠</span>Daily</button>
+    <button onclick="switchTab('tracks')" data-tab="tracks" class="m-tab flex flex-col items-center text-slate-400"><span class="text-base">📚</span>12 Mapel</button>
+    <button onclick="switchTab('olympiad')" data-tab="olympiad" class="m-tab flex flex-col items-center text-amber-400"><span class="text-base">🏆</span>OSN</button>
+    <button onclick="switchTab('flashcards')" data-tab="flashcards" class="m-tab flex flex-col items-center text-slate-400"><span class="text-base">🗂️</span>Kartu</button>
+    <button onclick="switchTab('analytics')" data-tab="analytics" class="m-tab flex flex-col items-center text-slate-400"><span class="text-base">📊</span>AI & Skor</button>
+  </nav>
+
+  <script src="data.js"></script>
+  <script src="generator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
