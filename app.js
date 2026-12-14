@@ -9,13 +9,8 @@ const DAILY_TOPICS = [
 ];
 
 let store = JSON.parse(localStorage.getItem('lyceumx_v1')) || {
-  streak: 1,
-  xp: 0,
-  dailyXP: 0,
-  lastDate: '',
-  history: [72, 76, 80, 78, 85, 88],
-  apiKey: '',
-  aiQuestions: []
+  streak: 1, xp: 0, dailyXP: 0, lastDate: '',
+  history: [72, 76, 80, 78, 85, 88], apiKey: '', aiQuestions: []
 };
 
 function saveStore() {
@@ -23,41 +18,55 @@ function saveStore() {
   syncHeader();
 }
 
-const audio = new (window.AudioContext || window.webkitAudioContext)();
 function playSound(isCorrect) {
-  if (audio.state === 'suspended') audio.resume();
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.connect(g); g.connect(audio.destination);
-  o.type = isCorrect ? 'sine' : 'triangle';
-  o.frequency.setValueAtTime(isCorrect ? 620 : 160, audio.currentTime);
-  if (isCorrect) o.frequency.setValueAtTime(880, audio.currentTime + 0.08);
-  g.gain.setValueAtTime(0.12, audio.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
-  o.start(); o.stop(audio.currentTime + 0.25);
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const audio = new AudioCtx();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.connect(g); g.connect(audio.destination);
+    o.type = isCorrect ? 'sine' : 'triangle';
+    o.frequency.setValueAtTime(isCorrect ? 620 : 160, audio.currentTime);
+    if (isCorrect) o.frequency.setValueAtTime(880, audio.currentTime + 0.08);
+    g.gain.setValueAtTime(0.12, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
+    o.start(); o.stop(audio.currentTime + 0.25);
+  } catch (e) {}
 }
 
-let currentSet = [];
-let qIndex = 0, qScore = 0, qTimer = null, secLeft = 20;
-let chartInstance = null;
+function safeGenerateQuestions(seedVal) {
+  if (typeof buildProceduralSet === 'function') {
+    return buildProceduralSet(seedVal);
+  }
+  const r = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const mid = r(2, 6), b = -3 * mid, c = 3 * mid * mid - 1, d = -mid * (mid * mid - 1);
+  return [
+    { sub: "Olimpiade • Vieta", q: `Akar x³ ${b}x² + ${c}x ${d} = 0 membentuk aritmetika. Salah satu akarnya?`, opts: [`${mid}`, `${mid + 2}`, `${mid + 4}`, `${mid - 3}`], ans: 0, exp: `Akar tengah = -b/3 = ${-b}/3 = ${mid}.` },
+    { sub: "Matematika X", q: `Nilai dari ²log 16 + ³log 27 adalah...`, opts: ["5", "6", "7", "8"], ans: 2, exp: "4 + 3 = 7." },
+    { sub: "Olimpiade • Modulo", q: `Sisa pembagian 2^2026 oleh 7 adalah...`, opts: ["1", "2", "4", "6"], ans: 1, exp: "2³ ≡ 1 (mod 7), 2026 = 3(675) + 1 → sisa 2¹ = 2." },
+    { sub: "Fisika X", q: `Benda jatuh bebas dari 20 m (g=10). Waktu sampai tanah?`, opts: ["1 s", "2 s", "3 s", "4 s"], ans: 1, exp: "t = √(2h/g) = √4 = 2 s." },
+    { sub: "Kombinatorika", q: `Solusi bulat non-negatif x + y + z = 5 adalah...`, opts: ["15", "21", "28", "36"], ans: 1, exp: "C(5+3-1, 2) = C(7,2) = 21." }
+  ];
+}
+
+let currentSet = [], qIndex = 0, qScore = 0, qTimer = null, secLeft = 20, chartInstance = null;
 
 window.addEventListener('DOMContentLoaded', () => {
   const now = new Date();
   const todayKey = now.toDateString();
-  document.getElementById('today-date-label').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  const dateEl = document.getElementById('today-date-label');
+  if (dateEl) dateEl.innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 
   if (store.lastDate !== todayKey) {
-    store.dailyXP = 0;
-    store.lastDate = todayKey;
-    saveStore();
+    store.dailyXP = 0; store.lastDate = todayKey; saveStore();
   }
 
   const topic = DAILY_TOPICS[now.getDay()];
   document.getElementById('daily-topic-title').innerText = topic.title;
   document.getElementById('daily-topic-desc').innerText = topic.desc;
-
   if (store.apiKey) document.getElementById('gemini-key-input').value = store.apiKey;
 
-  currentSet = store.aiQuestions.length ? store.aiQuestions : buildProceduralSet();
+  currentSet = (store.aiQuestions && store.aiQuestions.length) ? store.aiQuestions : safeGenerateQuestions();
   renderSubjects();
   renderCheats();
   initFlashcardDropdown();
@@ -73,9 +82,10 @@ function syncHeader() {
   document.getElementById('daily-xp-bar').style.width = `${Math.min(100, store.dailyXP)}%`;
 }
 
-function switchTab(tabId) {
+window.switchTab = function(tabId) {
   document.querySelectorAll('.pane').forEach(p => p.classList.add('hidden'));
-  document.getElementById(`pane-${tabId}`).classList.remove('hidden');
+  const target = document.getElementById(`pane-${tabId}`);
+  if (target) target.classList.remove('hidden');
 
   document.querySelectorAll('.tab-btn').forEach(b => {
     const active = b.dataset.tab === tabId;
@@ -85,9 +95,8 @@ function switchTab(tabId) {
   document.querySelectorAll('.m-tab').forEach(b => {
     b.classList.toggle('text-indigo-400', b.dataset.tab === tabId);
   });
-}
+};
 
-// --- DAILY & OLYMPIAD QUIZ ---
 function restoreQuizLayout() {
   document.getElementById('quiz-box').innerHTML = `
     <div class="flex items-center justify-between border-b border-slate-200 dark:border-line pb-4">
@@ -106,32 +115,31 @@ function restoreQuizLayout() {
   `;
 }
 
-function generateFreshDaily() {
-  const randomSeed = Math.floor(Math.random() * 999999);
-  currentSet = buildProceduralSet(randomSeed);
+window.generateFreshDaily = function() {
+  currentSet = safeGenerateQuestions(Math.floor(Math.random() * 999999));
   startDailySet();
   window.scrollTo({ top: 0, behavior: 'smooth' });
-}
+};
 
-function startDailySet() {
-  if (!currentSet.length) currentSet = buildProceduralSet();
+window.startDailySet = function() {
+  if (!currentSet || !currentSet.length) currentSet = safeGenerateQuestions();
   qIndex = 0; qScore = 0;
   restoreQuizLayout();
   document.getElementById('quiz-box').classList.remove('hidden');
   renderQuestion();
-}
+};
 
-function startOlympiadDrill() {
+window.startOlympiadDrill = function() {
   switchTab('home');
   generateFreshDaily();
-}
+};
 
-function closeQuiz() {
+window.closeQuiz = function() {
   clearInterval(qTimer);
   document.getElementById('quiz-box').classList.add('hidden');
-}
+};
 
-function renderQuestion() {
+window.renderQuestion = function() {
   clearInterval(qTimer);
   if (qIndex >= currentSet.length) {
     const finalPct = Math.round((qScore / currentSet.length) * 100);
@@ -139,12 +147,12 @@ function renderQuestion() {
     if (store.history.length > 8) store.history.shift();
     saveStore();
     if (chartInstance) { chartInstance.data.datasets[0].data = store.history; chartInstance.update(); }
-    confetti({ particleCount: 75, spread: 65 });
+    if (typeof confetti === 'function') confetti({ particleCount: 75, spread: 65 });
     document.getElementById('quiz-box').innerHTML = `
       <div class="text-center py-6 space-y-3">
         <div class="text-4xl">🎯</div>
         <h3 class="font-display font-bold text-xl">Set Selesai! Skor: ${finalPct}</h3>
-        <p class="text-xs text-slate-400">Benar ${qScore} dari ${currentSet.length} soal • Total XP sekarang: ${store.xp}</p>
+        <p class="text-xs text-slate-400">Benar ${qScore} dari ${currentSet.length} soal • Total XP: ${store.xp}</p>
         <button onclick="generateFreshDaily()" class="mt-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">🔄 Latihan Set Baru Lagi</button>
       </div>
     `;
@@ -168,22 +176,20 @@ function renderQuestion() {
 
   qTimer = setInterval(() => {
     secLeft--;
-    document.getElementById('q-timer').innerText = `⏱️ ${secLeft}s`;
+    const tEl = document.getElementById('q-timer');
+    if (tEl) tEl.innerText = `⏱️ ${secLeft}s`;
     if (secLeft <= 0) submitChoice(-1);
   }, 1000);
-}
+};
 
-function submitChoice(idx) {
+window.submitChoice = function(idx) {
   clearInterval(qTimer);
   const item = currentSet[qIndex];
   const isRight = idx === item.ans;
   playSound(isRight);
 
   if (isRight) {
-    qScore++;
-    store.xp += 20;
-    store.dailyXP += 20;
-    saveStore();
+    qScore++; store.xp += 20; store.dailyXP += 20; saveStore();
   }
 
   document.querySelectorAll('.choice-btn').forEach((b, i) => {
@@ -199,11 +205,11 @@ function submitChoice(idx) {
     <p class="text-slate-400">${item.exp}</p>
     <button onclick="qIndex++; renderQuestion()" class="mt-2 px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">Lanjut →</button>
   `;
-}
+};
 
-// --- 12 MAPEL RENDERER ---
 let selectedSub = 'Matematika';
 function renderSubjects() {
+  if (typeof CURRICULUM_10 === 'undefined') return;
   const filter = document.getElementById('subject-filter');
   filter.innerHTML = Object.keys(CURRICULUM_10).map(sub => `
     <button onclick="selectedSub='${sub}'; renderSubjects()" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${sub === selectedSub ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-panel border border-slate-200 dark:border-line'}">${sub}</button>
@@ -224,6 +230,7 @@ function renderSubjects() {
 }
 
 function renderCheats() {
+  if (typeof OLYMPIAD_CHEATS === 'undefined') return;
   document.getElementById('cheat-sheets').innerHTML = OLYMPIAD_CHEATS.map(c => `
     <div class="bg-white dark:bg-panel border border-slate-200 dark:border-line p-5 rounded-3xl space-y-2">
       <span class="text-[10px] font-bold uppercase text-amber-400">${c.tag}</span>
@@ -233,9 +240,89 @@ function renderCheats() {
   `).join('');
 }
 
-// --- FLASHCARD 3D ---
 let activeDeck = [], masteredCount = 0;
 function initFlashcardDropdown() {
+  if (typeof CURRICULUM_10 === 'undefined') return;
+  const sel = document.getElementById('fc-mapel-select');
+  sel.innerHTML = Object.keys(CURRICULUM_10).map(s => `<option value="${s}">${s}</option>`).join('');
+  loadDeck('Matematika');
+}
+
+window.loadDeck = function(sub) {
+  activeDeck = CURRICULUM_10[sub].map(item => ({ front: `${item.title}\n(${item.sampleQ})`, back: `${item.formula}\n\nJawab: ${item.sampleA}` }));
+  masteredCount = 0;
+  drawCard();
+};
+
+function drawCard() {
+  document.getElementById('card-3d').classList.remove('rotate-y-180');
+  document.getElementById('fc-left').innerText = `Antrian: ${activeDeck.length}`;
+  document.getElementById('fc-done').innerText = `Hafal: ${masteredCount}`;
+  if (!activeDeck.length) {
+    document.getElementById('card-front').innerText = "🎉 Semua kartu dek ini sudah hafal!";
+    document.getElementById('card-back').innerText = "Pilih mapel lain di kanan atas.";
+    return;
+  }
+  document.getElementById('card-front').innerText = activeDeck[0].front;
+  document.getElementById('card-back').innerText = activeDeck[0].back;
+}
+
+window.answerCard = function(known) {
+  if (!activeDeck.length) return;
+  const cur = activeDeck.shift();
+  playSound(known);
+  if (known) { masteredCount++; store.xp += 15; store.dailyXP += 15; saveStore(); }
+  else { activeDeck.push(cur); }
+  drawCard();
+};
+
+function initChart() {
+  const ctx = document.getElementById('progressChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'Hari Ini'],
+      datasets: [{ label: 'Skor (%)', data: store.history, borderColor: '#6366F1', backgroundColor: 'rgba(99,102,241,0.15)', fill: true, tension: 0.4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+  });
+}
+
+window.saveApiKey = function() {
+  store.apiKey = document.getElementById('gemini-key-input').value.trim();
+  saveStore();
+  document.getElementById('ai-status').innerText = "✅ API Key tersimpan di browser.";
+};
+
+window.fetchAISQuestions = async function() {
+  if (!store.apiKey) {
+    document.getElementById('ai-status').innerText = "⚠️ Masukkan Gemini API Key dulu ya bre.";
+    return;
+  }
+  const btn = document.getElementById('btn-ai-gen');
+  btn.disabled = true; btn.innerText = "⏳ Generating...";
+  try {
+    const prompt = `Buatkan 5 soal pilihan ganda tingkat SMA Kelas 10 Kurikulum Merdeka dan Olimpiade Matematika (campuran Matematika, Fisika, Biologi, Sosiologi, Ekonomi) dalam format JSON array murni tanpa markdown: [{"sub":"Nama Mapel","q":"Pertanyaan","opts":["A","B","C","D"],"ans":0,"exp":"Pembahasan singkat"}]`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${store.apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    const raw = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length) {
+      store.aiQuestions = parsed; currentSet = parsed; saveStore();
+      document.getElementById('ai-status').innerText = "✅ 5 soal baru dari Gemini AI berhasil dibuat!";
+    }
+  } catch (err) {
+    document.getElementById('ai-status').innerText = "❌ Gagal memanggil API. Cek kembali API Key kamu.";
+  } finally {
+    btn.disabled = false; btn.innerText = "✨ Generate Soal AI Sekarang";
+  }
+};
+ initFlashcardDropdown() {
   const sel = document.getElementById('fc-mapel-select');
   sel.innerHTML = Object.keys(CURRICULUM_10).map(s => `<option value="${s}">${s}</option>`).join('');
   loadDeck('Matematika');
