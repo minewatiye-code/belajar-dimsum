@@ -1,2 +1,0 @@
-# belajar-dimsum
-yes yes
