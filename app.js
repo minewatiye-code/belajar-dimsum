@@ -320,6 +320,91 @@ async function fetchAISQuestions() {
     btn.disabled = false; btn.innerText = "✨ Generate Soal AI Sekarang";
   }
 }
+ initFlashcardDropdown() {
+  const sel = document.getElementById('fc-mapel-select');
+  sel.innerHTML = Object.keys(CURRICULUM_10).map(s => `<option value="${s}">${s}</option>`).join('');
+  loadDeck('Matematika');
+}
+
+function loadDeck(sub) {
+  activeDeck = CURRICULUM_10[sub].map(item => ({ front: `${item.title}\n(${item.sampleQ})`, back: `${item.formula}\n\nJawab: ${item.sampleA}` }));
+  masteredCount = 0;
+  drawCard();
+}
+
+function drawCard() {
+  document.getElementById('card-3d').classList.remove('rotate-y-180');
+  document.getElementById('fc-left').innerText = `Antrian: ${activeDeck.length}`;
+  document.getElementById('fc-done').innerText = `Hafal: ${masteredCount}`;
+  if (!activeDeck.length) {
+    document.getElementById('card-front').innerText = "🎉 Semua kartu dek ini sudah hafal!";
+    document.getElementById('card-back').innerText = "Pilih mapel lain di kanan atas.";
+    return;
+  }
+  document.getElementById('card-front').innerText = activeDeck[0].front;
+  document.getElementById('card-back').innerText = activeDeck[0].back;
+}
+
+function answerCard(known) {
+  if (!activeDeck.length) return;
+  const cur = activeDeck.shift();
+  playSound(known);
+  if (known) {
+    masteredCount++;
+    store.xp += 15; store.dailyXP += 15; saveStore();
+  } else {
+    activeDeck.push(cur);
+  }
+  drawCard();
+}
+
+// --- CHART & GEMINI API ---
+function initChart() {
+  chartInstance = new Chart(document.getElementById('progressChart'), {
+    type: 'line',
+    data: {
+      labels: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'Hari Ini'],
+      datasets: [{ label: 'Skor (%)', data: store.history, borderColor: '#6366F1', backgroundColor: 'rgba(99,102,241,0.15)', fill: true, tension: 0.4 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+  });
+}
+
+function saveApiKey() {
+  store.apiKey = document.getElementById('gemini-key-input').value.trim();
+  saveStore();
+  document.getElementById('ai-status').innerText = "✅ API Key tersimpan di browser.";
+}
+
+async function fetchAISQuestions() {
+  if (!store.apiKey) {
+    document.getElementById('ai-status').innerText = "⚠️ Masukkan Gemini API Key dulu ya bre.";
+    return;
+  }
+  const btn = document.getElementById('btn-ai-gen');
+  btn.disabled = true; btn.innerText = "⏳ Generating...";
+  try {
+    const prompt = `Buatkan 5 soal pilihan ganda tingkat SMA Kelas 10 Kurikulum Merdeka dan Olimpiade Matematika (campuran Matematika, Fisika, Biologi, Sosiologi, Ekonomi) dalam format JSON array murni tanpa markdown: [{"sub":"Nama Mapel","q":"Pertanyaan","opts":["A","B","C","D"],"ans":0,"exp":"Pembahasan singkat"}]`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${store.apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    const raw = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length) {
+      store.aiQuestions = parsed;
+      currentSet = parsed;
+      saveStore();
+      document.getElementById('ai-status').innerText = "✅ 5 soal baru dari Gemini AI berhasil dibuat! Klik 'Mulai Daily Set' di tab Daily.";
+    }
+  } catch (err) {
+    document.getElementById('ai-status').innerText = "❌ Gagal memanggil API. Cek kembali API Key kamu.";
+  } finally {
+    btn.disabled = false; btn.innerText = "✨ Generate Soal AI Sekarang";
+  }
+}
 veDeck[0].back;
 }
 
